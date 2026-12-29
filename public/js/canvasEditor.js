@@ -8,7 +8,7 @@ export function initCanvasEditor() {
   scroller = $('#workArea'); stage = $('#stage'); surface = $('#surface'); overlay = $('#overlay');
   // 페이지 바깥 여백에서 끌기 시작해도 영역 선택이 되도록 작업 영역 전체에서 받는다.
   scroller.addEventListener('pointerdown', (event) => {
-    if (state.project?.type !== 'canvas') return;
+    if (!state.project) return;
     if (event.target === scroller && (event.offsetX > scroller.clientWidth || event.offsetY > scroller.clientHeight)) return;
     onPointerDown(event);
   });

@@ -1,4 +1,4 @@
-import { h, openModal, toast, makeCanvas, readFile } from './util.js';
+import { toast, makeCanvas } from './util.js';
 import { createProject, createPage, createElement, addAsset } from './model.js';
 import { inpaint, crop, textColorOf } from './imageTools.js';
 
@@ -138,24 +138,3 @@ export async function buildPdfProject(name, { doc, lib }, pageNumbers, { splitIm
   return project;
 }
 
-export async function importPdfFile(file, onReady) {
-  const analysis = await analyzePdf(new Uint8Array(await readFile(file, 'ArrayBuffer')));
-  const scanned = analysis.report.every((p) => p.textCount === 0);
-  const checks = analysis.report.map((p) => h('input', { type: 'checkbox', checked: true, value: p.number }));
-  const images = h('input', { type: 'checkbox' });
-  const modal = openModal('PDF 가져오기', h('div', {},
-    h('p', { class: 'notice' }, scanned
-      ? '텍스트 정보가 없는 스캔 PDF로 보입니다. 글자는 분리되지 않고 페이지가 그림으로 들어갑니다. 글자를 고치려면 가져온 뒤 속성 패널의 “글자·영역 인식”을 사용하세요.'
-      : '텍스트 정보가 있는 쪽은 글자를 따로 분리합니다. 벡터 도형은 배경 그림에 남습니다. 글꼴은 비슷한 글꼴로 바뀝니다.'),
-    analysis.total > 50 ? h('p', { class: 'warn' }, `전체 ${analysis.total}쪽 중 앞의 50쪽만 가져올 수 있습니다.`) : null,
-    h('table', { class: 'report' }, h('tr', {}, ...['가져오기', '쪽', '글자 조각', '이미지', '벡터 경로'].map((t) => h('th', {}, t))),
-      ...analysis.report.map((p, i) => h('tr', {}, h('td', {}, checks[i]), h('td', {}, String(p.number)), h('td', {}, String(p.textCount)), h('td', {}, String(p.imageCount)), h('td', {}, String(p.vectorCount))))),
-    h('label', { class: 'check' }, images, '포함된 이미지도 따로 분리(겹친 디자인은 어긋날 수 있음)'),
-    h('div', { class: 'buttonRow end' }, h('button', { class: 'primary', id: 'applyPdf', onclick: async (e) => {
-      const pages = checks.filter((c) => c.checked).map((c) => Number(c.value));
-      if (!pages.length) return toast('쪽을 하나 이상 선택해 주세요.');
-      e.target.disabled = true; e.target.textContent = '가져오는 중…';
-      try { const project = await buildPdfProject(file.name.replace(/\.pdf$/i, ''), analysis, pages, { splitImages: images.checked }); modal.close(); onReady(project); }
-      catch (error) { toast(`PDF를 가져오지 못했습니다: ${error.message}`, 'error'); e.target.disabled = false; e.target.textContent = '가져오기'; }
-    } }, '가져오기'))), { wide: true });
-}
