@@ -1,0 +1,12 @@
+{
+  "name": "miri-design-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test tests/server.test.mjs",
+    "test:browser": "python3 tests/browser_test.py"
+  }
+}

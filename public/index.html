@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIRI Design Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%235b3df5%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topBar">
+  <div class="brand"><span class="logo">M</span><span class="brandName">MIRI <small>Design Studio</small></span></div>
+  <input id="projectName" aria-label="작업물 이름" maxlength="100">
+  <div class="statusBox"><span id="saveStatus" role="status">준비 중</span><button id="cloudStatus" class="linkButton">로컬 전용</button></div>
+  <div class="topActions">
+    <button id="undoButton" title="되돌리기 (Ctrl+Z)">↶</button>
+    <button id="redoButton" title="다시 실행 (Ctrl+Y)">↷</button>
+    <button id="saveButton">저장</button>
+    <button id="exportButton" class="primary">내보내기</button>
+  </div>
+</header>
+<nav class="rail" id="rail" aria-label="도구"></nav>
+<aside class="leftPanel" id="leftPanel"></aside>
+<main class="workArea" id="workArea">
+  <div class="stage" id="stage"><div class="surface" id="surface"></div><div class="overlayLayer" id="overlay"></div></div>
+  <div class="webWrap" id="webWrap" hidden><iframe id="webFrame" sandbox="allow-same-origin" title="웹페이지 편집 화면"></iframe></div>
+</main>
+<aside class="rightPanel" id="rightPanel" aria-label="속성"></aside>
+<footer class="bottomBar">
+  <div class="pager"><button id="prevPage" aria-label="이전 페이지">‹</button><span id="pageLabel">1 / 1</span><button id="nextPage" aria-label="다음 페이지">›</button></div>
+  <div class="mobileToggles"><button id="toggleLeft">도구</button><button id="toggleRight">속성</button></div>
+  <div class="zoomBox" id="zoomBox"><button id="zoomOut" aria-label="축소">−</button><input type="range" id="zoomRange" min="10" max="200" aria-label="확대 비율"><button id="zoomIn" aria-label="확대">＋</button><button id="zoomFit">맞춤</button><span id="zoomLabel">60%</span></div>
+  <div class="widthBox" id="widthBox" hidden><span>화면 폭</span><button data-width="390">휴대폰</button><button data-width="768">태블릿</button><button data-width="1280">PC</button></div>
+</footer>
+<div id="toastBox" class="toastBox"></div>
+<input type="file" id="fileInput" hidden>
+<script src="js/main.js" type="module"></script>
+</body>
+</html>
