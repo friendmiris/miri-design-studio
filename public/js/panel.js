@@ -28,8 +28,9 @@ export function pickImage(onPick) {
   input.click();
 }
 
-async function toText(el, control) {
+export async function toText(el, control = {}) {
   control.disabled = true; control.textContent = '글자를 읽는 중…';
+  toast('글자를 읽는 중…');
   try {
     const source = await imageToCanvas(state.project.assets[el.assetId]);
     const text = await readPieceText(source);
@@ -45,6 +46,7 @@ async function toText(el, control) {
     list.splice(list.indexOf(el), 1, replacement);
     state.selection = new Set([replacement.id]);
     commit();
+    startTextEdit(replacement);
     if (!text) toast('글자를 읽지 못해 빈 글 상자로 바꿨습니다. 직접 입력해 주세요.');
   } catch (error) { toast(error.message, 'error'); control.disabled = false; control.textContent = '글자로 바꾸기'; }
 }
@@ -75,7 +77,7 @@ export function renderPanel() {
     const back = page.elements.find((e) => e.name === '배경' && e.type === 'image');
     panel.append(...[
       h('h2', {}, '이렇게 고쳐요'),
-      h('ul', { class: 'guideList' }, h('li', {}, '눌러서 고르고, 끌어서 옮기기'), h('li', {}, '글자는 두 번 눌러 바로 수정'), h('li', {}, '모서리 점을 끌어 크기 조절'), h('li', {}, 'Delete 키로 삭제, Ctrl+Z로 되돌리기'), h('li', {}, '빈 곳을 끌면 여러 개 선택')),
+      h('ul', { class: 'guideList' }, h('li', {}, '눌러서 고르고, 끌어서 옮기기'), h('li', {}, '글자는 두 번 눌러 바로 수정'), h('li', {}, '그림으로 남은 글자도 두 번 누르면 수정'), h('li', {}, '모서리 점을 끌어 크기 조절'), h('li', {}, 'Delete 키로 삭제, Ctrl+Z로 되돌리기'), h('li', {}, '빈 곳을 끌면 여러 개 선택')),
       h('h3', {}, '배경'),
       field('배경색', h('input', { type: 'color', value: hexOf(page.bg), onchange: (e) => { page.bg = e.target.value; commit(); } })),
       back ? row(button(back.locked ? '배경 그림 고르기' : '배경 그림 잠그기', () => { back.locked = !back.locked; state.selection = new Set(back.locked ? [] : [back.id]); commit(); }, { id: 'pickBackground' })) : null,

@@ -4,7 +4,7 @@ import { createProject, createPage, createElement, addAsset, pageInnerHtml, dupl
 import { state, emit, onChange, commit, currentPage, openProject, undo, redo, canUndo, canRedo, flushSave } from './state.js';
 import { listProjects, saveProject, deleteProject } from './storage.js';
 import { initCanvasEditor, renderCanvas, renderOverlay, actions, startTextEdit, finishTextEdit } from './canvasEditor.js';
-import { renderPanel, pickImage } from './panel.js';
+import { renderPanel, pickImage, toText } from './panel.js';
 import { fromFile, fromUrl } from './importAny.js';
 import { runExport } from './exporters.js';
 
@@ -166,6 +166,14 @@ window.addEventListener('keydown', (event) => {
   event.preventDefault();
 });
 window.addEventListener('resize', () => { if (state.project && $('#home').hidden) fitZoom(); });
+// 글자가 그림 조각으로 남았으면, 두 번 눌러 바로 글 상자로 바꿔 고친다.
+let converting = false;
+$('#stage').addEventListener('dblclick', async () => {
+  const [el, more] = currentPage().elements.filter((e) => state.selection.has(e.id));
+  if (converting || more || el?.type !== 'image' || el.locked) return;
+  converting = true;
+  try { await toText(el); } finally { converting = false; }
+});
 window.addEventListener('beforeunload', (event) => { if (state.dirty) { flushSave(); event.preventDefault(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
 

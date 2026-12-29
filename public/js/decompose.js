@@ -97,6 +97,75 @@ async function readLines(canvas, onStatus) {
     return item.confidence >= (length <= 2 && !hangul.test(item.text) ? 85 : 62);
   });
 }
+/* ---------- 조각으로 남은 글자 다시 읽기 ---------- */
+/** 투명 배경 조각들을 흰 바탕의 검은 글씨 한 덩어리로 만든다. */
+function inkImage(parts, box) {
+  const s = 72 / box.h;
+  const out = makeCanvas(box.w * s + 60, box.h * s + 60); const context = context2d(out);
+  for (const part of parts) context.drawImage(part.canvas, 30 + (part.x - box.x) * s, 30 + (part.y - box.y) * s, part.w * s, part.h * s);
+  context.globalCompositeOperation = 'source-in';
+  context.fillStyle = '#000'; context.fillRect(0, 0, out.width, out.height);
+  context.globalCompositeOperation = 'destination-over';
+  context.fillStyle = '#fff'; context.fillRect(0, 0, out.width, out.height);
+  return out;
+}
+
+async function openReaders() {
+  await loadScript(vendor('tesseract/tesseract.min.js'));
+  const options = { workerPath: vendor('tesseract/worker.min.js'), corePath: vendor('tesseract/core'), langPath: vendor('tesseract/lang'), workerBlobURL: false };
+  const readers = [await window.Tesseract.createWorker(['eng'], 1, options), await window.Tesseract.createWorker(['kor', 'eng'], 1, options)];
+  return {
+    async read(image, mode) {
+      let best = { text: '', confidence: 0 };
+      for (const reader of readers) {
+        await reader.setParameters({ tessedit_pageseg_mode: mode });
+        const { data } = await reader.recognize(image, {}, { blocks: true });
+        const [line] = toLines(data, 1, 0);
+        if (line && line.confidence > best.confidence) best = line;
+      }
+      return best;
+    },
+    close: () => Promise.all(readers.map((r) => r.terminate())),
+  };
+}
+
+/** 같은 줄에 나란히 놓인 비슷한 색·크기의 조각끼리 묶는다. */
+function groupLetters(items) {
+  const groups = [];
+  for (const item of [...items].sort((a, b) => a.x - b.x)) {
+    const group = groups.find((g) => {
+      const overlapY = Math.min(g.y + g.h, item.y + item.h) - Math.max(g.y, item.y);
+      return overlapY > Math.min(g.h, item.h) * 0.55 && Math.max(g.h, item.h) < Math.min(g.h, item.h) * 1.9
+        && item.x - (g.x + g.w) < Math.max(g.h, item.h) * 0.7 && diff(item.color, 0, ...g.color) < 100;
+    });
+    if (!group) { groups.push({ x: item.x, y: item.y, w: item.w, h: item.h, color: item.color, parts: [item] }); continue; }
+    const x = Math.min(group.x, item.x); const y = Math.min(group.y, item.y);
+    Object.assign(group, { w: Math.max(group.x + group.w, item.x + item.w) - x, h: Math.max(group.y + group.h, item.y + item.h) - y, x, y });
+    group.parts.push(item);
+  }
+  return groups;
+}
+
+/** 첫 번째 읽기에서 놓친 글자: 떨어진 조각을 모아 다시 읽는다. */
+async function readFragments(items, onStatus) {
+  const groups = groupLetters(items).filter((g) => g.h >= 14 && g.w < g.h * 16).slice(0, 40);
+  if (!groups.length) return [];
+  const readers = await openReaders();
+  const found = [];
+  try {
+    for (const [n, group] of groups.entries()) {
+      onStatus(`남은 글자를 읽는 중… (${n + 1}/${groups.length})`);
+      const single = group.parts.length === 1 && group.w < group.h * 1.3;
+      const { text, confidence } = await readers.read(inkImage(group.parts, group), single ? '10' : '7');
+      const clean = text.trim(); const length = clean.replace(/\s/g, '').length;
+      if (!/[A-Za-z0-9가-힣]/.test(clean)) continue;
+      const enough = single ? length === 1 && confidence >= 85 : confidence >= 55 && length >= group.parts.length * 0.6 && length <= group.parts.length * 4;
+      if (enough) found.push({ ...group, text: clean });
+    }
+  } finally { await readers.close(); }
+  return found;
+}
+
 function overlap(a, b) {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x); const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
   return w > 0 && h > 0 ? (w * h) / Math.min(a.w * a.h, b.w * b.h) : 0;
@@ -240,7 +309,7 @@ function segment(canvas) {
       }
     }
   }
-  clusters = clusters.sort((a, b) => b.pixels.length - a.pixels.length).slice(0, 60);
+  clusters = clusters.sort((a, b) => b.pixels.length - a.pixels.length).slice(0, 90);
   for (const c of clusters) { pieces.push({ ...c, small: true }); for (const i of c.pixels) owner[i] = pieces.length; }
   return { s, w, h, pieces, owner, back, d };
 }
@@ -309,6 +378,17 @@ function cutout(canvas, seg, piece, mask) {
   return { out, x, y, w, h };
 }
 
+function textElement(measure, box, text, color, weight, factor) {
+  measure.font = `${weight} 100px Pretendard`;
+  const unit = measure.measureText(text).width / 100;
+  const fontSize = Math.max(8, Math.min(box.h * 1.3, Math.max(box.h * 0.8, box.w / unit)));
+  return createElement('text', {
+    name: text.slice(0, 16), text, color, fontWeight: weight, fontSize: Math.round(fontSize * factor * 10) / 10, lineHeight: 1.25,
+    x: Math.round(box.x * factor), y: Math.round((box.y + box.h / 2 - fontSize * 0.625) * factor),
+    w: Math.ceil((Math.max(box.w, unit * fontSize) + fontSize * 0.2) * factor), h: Math.ceil(fontSize * 1.25 * factor),
+  });
+}
+
 /**
  * canvas 의 모든 것을 요소로 바꿔 { bg, elements } 를 돌려준다.
  * 좌표는 canvas 픽셀 × factor.
@@ -332,32 +412,38 @@ export async function decompose(project, canvas, { ocr = true, factor = 1, onSta
   const texts = lines.sort((a, b) => a.y - b.y || a.x - b.x).map((line) => {
     const color = textColorOf(canvas, line);
     const weight = eraseText(work, line) > 0.3 ? 700 : 400;
-    measure.font = `${weight} 100px Pretendard`;
-    const unit = measure.measureText(line.text).width / 100;
-    const fontSize = Math.max(8, Math.min(line.h * 1.2, Math.max(line.h * 0.8, line.w / unit)));
-    return createElement('text', {
-      name: line.text.slice(0, 16), text: line.text, color, fontWeight: weight, fontSize: Math.round(fontSize * factor * 10) / 10, lineHeight: 1.25,
-      x: Math.round(line.x * factor), y: Math.round((line.y + line.h / 2 - fontSize * 0.625) * factor),
-      w: Math.ceil((Math.max(line.w, unit * fontSize) + fontSize * 0.2) * factor), h: Math.ceil(fontSize * 1.25 * factor),
-    });
+    return textElement(measure, line, line.text, color, weight, factor);
   });
 
   const seg = segment(work);
   const shapes = [];
   const taken = new Uint8Array(seg.w * seg.h);
+  const fragments = [];
   seg.pieces.forEach((piece, index) => {
+    let fragment = null;
     const mask = piece.photo ? null : pieceMask(seg, index);
     const area = piece.photo ? piece.area : mask.area;
     let element = mask ? asShape(seg, piece, mask, seg.s) : null;
     if (!element) {
       const cut = cutout(work, seg, piece, mask);
+      if (!piece.photo && piece.h < seg.h * 0.35) fragment = { canvas: cut.out, x: cut.x, y: cut.y, w: cut.w, h: cut.h, color: piece.color };
       element = createElement('image', { name: piece.photo ? '사진' : '그림 조각', x: cut.x, y: cut.y, w: cut.w, h: cut.h, fit: 'fill', assetId: addAsset(project, cut.out.toDataURL('image/png')) });
     }
     Object.assign(element, { x: Math.round(element.x * factor), y: Math.round(element.y * factor), w: Math.round(element.w * factor), h: Math.round(element.h * factor), radius: Math.round((element.radius || 0) * factor) });
     shapes.push({ element, area, small: !!piece.small });
+    if (fragment) fragments.push({ ...fragment, element });
     for (let j = 0; j < piece.h; j++) for (let i = 0; i < piece.w; i++) if (!mask || mask.filled[j * piece.w + i]) taken[(piece.y + j) * seg.w + piece.x + i] = 1;
   });
   shapes.sort((a, b) => a.small - b.small || b.area - a.area);
+  if (ocr) {
+    try {
+      for (const group of await readFragments(fragments, onStatus)) {
+        const used = new Set(group.parts.map((p) => p.element));
+        for (let i = shapes.length - 1; i >= 0; i--) if (used.has(shapes[i].element)) shapes.splice(i, 1);
+        texts.push(textElement(measure, group, group.text, hex(group.color), 700, factor));
+      }
+    } catch (error) { console.error(error); }
+  }
 
   // 배경: 조각이 있던 자리를 메운다. 단색이면 페이지 색으로만 둔다.
   const elements = [];
@@ -380,17 +466,13 @@ export async function decompose(project, canvas, { ocr = true, factor = 1, onSta
   return { bg, elements };
 }
 
-/** 그림 조각 안의 글자를 읽는다. */
+/** 그림 조각 안의 글자를 읽는다. 확실하지 않아도 추측을 돌려줘 사용자가 고치게 한다. */
 export async function readPieceText(canvas) {
-  const s = Math.min(4, Math.max(0.2, 90 / canvas.height));
-  const padded = makeCanvas(canvas.width * s + 40, canvas.height * s + 40);
-  const context = context2d(padded);
-  const d = context2d(canvas).getImageData(0, 0, canvas.width, canvas.height).data;
-  let light = 0; let n = 0;
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { light += d[i] * 0.3 + d[i + 1] * 0.6 + d[i + 2] * 0.1; n++; }
-  context.fillStyle = light / (n || 1) > 140 ? '#000000' : '#ffffff';
-  context.fillRect(0, 0, padded.width, padded.height);
-  context.drawImage(canvas, 20, 20, canvas.width * s, canvas.height * s);
-  const lines = await readLines(padded, () => {});
-  return lines.map((l) => l.text).join('\n');
+  const readers = await openReaders();
+  try {
+    const whole = { canvas, x: 0, y: 0, w: canvas.width, h: canvas.height };
+    const mode = canvas.width < canvas.height * 1.3 ? '10' : canvas.width > canvas.height * 2.5 ? '7' : '6';
+    const { text, confidence } = await readers.read(inkImage([whole], whole), mode);
+    return confidence >= 30 ? text.trim() : '';
+  } finally { await readers.close(); }
 }
