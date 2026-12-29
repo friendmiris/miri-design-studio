@@ -15,7 +15,8 @@ export async function imageToCanvas(source, maxSide = 2000) {
 async function fromImage(file, onStatus) {
   const canvas = await imageToCanvas(await readFile(file));
   const project = createProject(file.name.replace(/\.\w+$/, '') || '가져온 이미지', []);
-  const { bg, elements } = await decompose(project, canvas, { onStatus });
+  const { bg, elements, keptOriginal } = await decompose(project, canvas, { onStatus });
+  if (keptOriginal) project.notice = '장식이 많은 디자인이라 원본을 그대로 뒀어요. 글자는 두 번 눌러 고치고, 그림은 ✂ 떼기로 드래그하세요.';
   project.pages = [createPage(canvas.width, canvas.height, bg, elements)];
   return project;
 }

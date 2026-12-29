@@ -3,10 +3,10 @@ import { h, $, toast, readFile, makeCanvas, uid } from './util.js';
 import { addAsset, alignElements, createElement, bounds, unionBounds } from './model.js';
 import { fontList } from './fonts.js';
 import { state, commit, currentPage, selectedElements } from './state.js';
-import { actions, startTextEdit } from './canvasEditor.js';
+import { actions, startTextEdit, hooks } from './canvasEditor.js';
 import { openMaskEditor } from './maskEditor.js';
 import { imageToCanvas } from './importAny.js';
-import { readPieceText } from './decompose.js';
+import { readPieceText, eraseText, fillHoles } from './decompose.js';
 import { renderPageCanvas } from './exporters.js';
 
 const button = (label, onclick, attrs = {}) => h('button', { onclick, ...attrs }, label);
@@ -66,6 +66,62 @@ async function mergePicked(list) {
   commit();
 }
 
+const backgroundOf = (page) => page.elements.find((e) => e.name === '배경' && e.type === 'image');
+async function backgroundCanvas(back) {
+  const canvas = await imageToCanvas(state.project.assets[back.assetId], 4000);
+  return { canvas, sx: canvas.width / back.w, sy: canvas.height / back.h };
+}
+
+/** 원본 위에 숨어 있던 글자를 떼어낸다: 그 자리를 지우고 고칠 수 있는 글자를 보여 준다. */
+export async function activateTexts(targets, edit = false) {
+  const page = currentPage();
+  const list = targets.filter((e) => e.pending);
+  const back = backgroundOf(page);
+  if (!list.length || !back) return;
+  const boxes = list.map((e) => e.pending);
+  list.forEach((e) => { delete e.pending; });
+  const { canvas, sx, sy } = await backgroundCanvas(back);
+  for (const b of boxes) eraseText(canvas, { x: (b.x - back.x) * sx, y: (b.y - back.y) * sy, w: b.w * sx, h: b.h * sy });
+  back.assetId = addAsset(state.project, canvas.toDataURL('image/png'));
+  commit();
+  if (edit && list.length === 1) startTextEdit(list[0]);
+}
+hooks.moved = (list) => activateTexts(list);
+
+/** 드래그한 네모 영역을 따로 움직일 수 있는 그림으로 떼어낸다. */
+hooks.lift = async (rect) => {
+  const page = currentPage();
+  const back = backgroundOf(page);
+  setLifting(false);
+  if (!back || rect.w < 6 || rect.h < 6) return;
+  const { canvas, sx, sy } = await backgroundCanvas(back);
+  const x = Math.max(0, Math.floor((rect.x - back.x) * sx)); const y = Math.max(0, Math.floor((rect.y - back.y) * sy));
+  const w = Math.min(canvas.width - x, Math.ceil(rect.w * sx)); const hh = Math.min(canvas.height - y, Math.ceil(rect.h * sy));
+  if (w < 4 || hh < 4) return;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const piece = makeCanvas(w, hh); piece.getContext('2d').drawImage(canvas, x, y, w, hh, 0, 0, w, hh);
+  const image = context.getImageData(x, y, w, hh);
+  const known = new Uint8Array(w * hh).fill(1);
+  // 테두리 2픽셀은 남겨 두고 안쪽을 주변 색으로 메운다.
+  for (let j = 2; j < hh - 2; j++) for (let i = 2; i < w - 2; i++) known[j * w + i] = 0;
+  fillHoles(image.data, known, w, hh);
+  context.putImageData(image, x, y);
+  back.assetId = addAsset(state.project, canvas.toDataURL('image/png'));
+  const element = createElement('image', { name: '떼어낸 그림', fit: 'fill', x: Math.round(back.x + x / sx), y: Math.round(back.y + y / sy), w: Math.round(w / sx), h: Math.round(hh / sy), assetId: addAsset(state.project, piece.toDataURL('image/png')) });
+  // 떼어낸 그림 안에 숨어 있던 글자 상자는 함께 없앤다(그림을 두 번 누르면 글자로 바꿀 수 있다).
+  const inside = (b) => b.x + b.w / 2 > element.x && b.x + b.w / 2 < element.x + element.w && b.y + b.h / 2 > element.y && b.y + b.h / 2 < element.y + element.h;
+  page.elements = page.elements.filter((e) => !(e.pending && inside(e.pending)));
+  page.elements.push(element);
+  state.selection = new Set([element.id]);
+  commit();
+};
+
+export function setLifting(on) {
+  state.lifting = on;
+  document.body.classList.toggle('lifting', on);
+  if (on) toast('떼어낼 부분을 네모나게 드래그하세요.');
+}
+
 export function renderPanel() {
   const panel = $('#side');
   if (panel.contains(document.activeElement) && ['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName) && !['color', 'checkbox'].includes(document.activeElement.type)) return;
@@ -77,7 +133,7 @@ export function renderPanel() {
     const back = page.elements.find((e) => e.name === '배경' && e.type === 'image');
     panel.append(...[
       h('h2', {}, '이렇게 고쳐요'),
-      h('ul', { class: 'guideList' }, h('li', {}, '눌러서 고르고, 끌어서 옮기기'), h('li', {}, '글자는 두 번 눌러 바로 수정'), h('li', {}, '그림으로 남은 글자도 두 번 누르면 수정'), h('li', {}, '모서리 점을 끌어 크기 조절'), h('li', {}, 'Delete 키로 삭제, Ctrl+Z로 되돌리기'), h('li', {}, '빈 곳을 끌면 여러 개 선택')),
+      h('ul', { class: 'guideList' }, h('li', {}, '눌러서 고르고, 끌어서 옮기기'), h('li', {}, '글자는 두 번 눌러 바로 수정'), h('li', {}, '그림으로 남은 글자도 두 번 누르면 수정'), h('li', {}, '모서리 점을 끌어 크기 조절'), h('li', {}, 'Delete 키로 삭제, Ctrl+Z로 되돌리기'), h('li', {}, '빈 곳을 끌면 여러 개 선택'), h('li', {}, '원본에 붙은 그림은 왼쪽 ✂ 떼기로 드래그')),
       h('h3', {}, '배경'),
       field('배경색', h('input', { type: 'color', value: hexOf(page.bg), onchange: (e) => { page.bg = e.target.value; commit(); } })),
       back ? row(button(back.locked ? '배경 그림 고르기' : '배경 그림 잠그기', () => { back.locked = !back.locked; state.selection = new Set(back.locked ? [] : [back.id]); commit(); }, { id: 'pickBackground' })) : null,
@@ -92,6 +148,7 @@ export function renderPanel() {
   const num = (label, key, min, max, step = 1) => field(label, h('input', { type: 'number', min, max, step, value: Math.round(el[key] * 100) / 100, 'data-key': key, onchange: (e) => { const v = Number(e.target.value); if (Number.isFinite(v)) set(key, Math.min(max, Math.max(min, v))); } }));
   const title = !one ? `${list.length}개 선택` : { text: '글자', image: el.name === '배경' ? '배경 그림' : '그림', rect: '도형', ellipse: '도형', line: '선' }[el.type];
   const body = [h('h2', {}, title)];
+  if (list.some((e) => e.pending)) body.push(row(button('이 글자 고치기', () => activateTexts(list, true), { id: 'activateButton', class: 'primary' })));
   if (same('text')) {
     body.push(
       one ? h('textarea', { rows: 3, 'data-key': 'text', 'aria-label': '내용', onchange: (e) => set('text', e.target.value) }, el.text) : null,

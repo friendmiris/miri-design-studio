@@ -53,7 +53,7 @@ export function elementHtml(el, assetUrl) {
   let inner;
   if (el.type === 'text') {
     const family = String(el.fontFamily).replace(/[^\w\s-]/g, '');
-    inner = `<div class="textContent" style="${face}${shadow ? 'text-shadow:0 4px 14px rgba(0,0,0,.25);' : ''}background:${safeColor(el.fill)};color:${safeColor(el.color, '#000')};`
+    inner = `<div class="textContent" style="${face}${shadow ? 'text-shadow:0 4px 14px rgba(0,0,0,.25);' : ''}background:${safeColor(el.fill)};color:${el.pending ? 'transparent' : safeColor(el.color, '#000')};`
       + `font-family:'${family}','Pretendard',sans-serif;font-size:${num(el.fontSize, 16)}px;font-weight:${num(el.fontWeight, 400)};text-align:${['left', 'center', 'right', 'justify'].includes(el.align) ? el.align : 'left'};`
       + `line-height:${num(el.lineHeight, 1.35)};letter-spacing:${num(el.letterSpacing)}px;white-space:pre-wrap;word-break:keep-all;overflow-wrap:break-word;margin:0;padding:0;">${escapeHtml(el.text)}</div>`;
   } else if (el.type === 'image') {
@@ -64,7 +64,7 @@ export function elementHtml(el, assetUrl) {
   } else {
     inner = `<div style="${face}${shadow}background:${safeColor(el.fill)}"></div>`;
   }
-  return `<div class="el" data-id="${escapeHtml(el.id)}" style="${boxStyle(el)}">${inner}</div>`;
+  return `<div class="el${el.pending ? ' pendingText' : ''}" data-id="${escapeHtml(el.id)}" style="${boxStyle(el)}">${inner}</div>`;
 }
 
 export function pageInnerHtml(page, project) {

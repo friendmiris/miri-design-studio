@@ -2,6 +2,7 @@ import { $, h, uid, clamp } from './util.js';
 import { pageInnerHtml, bounds, unionBounds, duplicateElements } from './model.js';
 import { state, emit, commit, currentPage, selectedElements } from './state.js';
 
+export const hooks = { lift: null, moved: null };
 let stage; let surface; let overlay; let scroller; let drag = null; let editing = null;
 
 export function initCanvasEditor() {
@@ -17,7 +18,7 @@ export function initCanvasEditor() {
   window.addEventListener('pointercancel', onPointerUp);
   stage.addEventListener('dblclick', (event) => {
     const el = elementAt(event);
-    if (el?.type === 'text' && !el.locked) startTextEdit(el);
+    if (el?.type === 'text' && !el.locked && !el.pending) startTextEdit(el);
   });
 }
 
@@ -78,6 +79,7 @@ function onPointerDown(event) {
   // 속성 칸에 남은 포커스를 거둬야 패널이 새 선택을 보여 준다.
   if (document.activeElement?.matches?.('input,textarea,select')) document.activeElement.blur();
   const point = pointOf(event);
+  if (state.lifting) { drag = { mode: 'lift', start: point }; event.preventDefault(); return; }
   const handleName = event.target.dataset?.handle;
   const movable = () => selectedElements().filter((el) => !el.locked && !el.hidden);
   if (handleName) {
@@ -125,6 +127,12 @@ function onPointerMove(event) {
   let dx = point.x - drag.start.x; let dy = point.y - drag.start.y;
   if (!drag.moved && Math.hypot(dx, dy) * state.zoom < 3) return;
   drag.moved = true;
+  if (drag.mode === 'lift') {
+    drag.rect = { x: Math.min(point.x, drag.start.x), y: Math.min(point.y, drag.start.y), w: Math.abs(dx), h: Math.abs(dy) };
+    renderOverlay();
+    overlay.append(h('div', { class: 'marquee', style: `left:${drag.rect.x}px;top:${drag.rect.y}px;width:${drag.rect.w}px;height:${drag.rect.h}px;border-width:${2 / state.zoom}px` }));
+    return;
+  }
   let guides = [];
   if (drag.mode === 'marquee') {
     const rect = { x: Math.min(point.x, drag.start.x), y: Math.min(point.y, drag.start.y), w: Math.abs(dx), h: Math.abs(dy) };
@@ -176,9 +184,10 @@ function resize({ origin: [o], handle }, dx, dy, keepRatio) {
 
 function onPointerUp() {
   if (!drag) return;
-  const { moved } = drag;
+  const { moved, mode, rect, origin } = drag;
   drag = null;
-  if (moved) commit('canvas'); else renderOverlay();
+  if (mode === 'lift') { renderOverlay(); if (rect) hooks.lift?.(rect); return; }
+  if (moved) { commit('canvas'); if (mode !== 'marquee') hooks.moved?.(origin.map((o) => o.el)); } else renderOverlay();
 }
 
 export function startTextEdit(el) {

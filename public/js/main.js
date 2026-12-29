@@ -4,7 +4,7 @@ import { createProject, createPage, createElement, addAsset, pageInnerHtml, dupl
 import { state, emit, onChange, commit, currentPage, openProject, undo, redo, canUndo, canRedo, flushSave } from './state.js';
 import { listProjects, saveProject, deleteProject } from './storage.js';
 import { initCanvasEditor, renderCanvas, renderOverlay, actions, startTextEdit, finishTextEdit } from './canvasEditor.js';
-import { renderPanel, pickImage, toText } from './panel.js';
+import { renderPanel, pickImage, toText, activateTexts, setLifting } from './panel.js';
 import { fromFile, fromUrl } from './importAny.js';
 import { runExport } from './exporters.js';
 
@@ -37,7 +37,7 @@ async function importWith(task) {
     let saved = project;
     try { saved = (await saveProject(project)).project; } catch { toast('이 브라우저에는 저장할 수 없습니다. 끝나면 꼭 다운로드해 주세요.', 'error'); }
     open(saved);
-    toast(`요소 ${saved.pages.reduce((n, p) => n + p.elements.length, 0)}개로 나눴습니다. 눌러서 고쳐 보세요.`);
+    if (!notice?.startsWith('장식')) toast(`요소 ${saved.pages.reduce((n, p) => n + p.elements.length, 0)}개로 나눴습니다. 눌러서 고쳐 보세요.`);
     if (notice) toast(notice);
   } catch (error) {
     if (error.status === 401) askCode(error.retry);
@@ -170,10 +170,16 @@ window.addEventListener('resize', () => { if (state.project && $('#home').hidden
 let converting = false;
 $('#stage').addEventListener('dblclick', async () => {
   const [el, more] = currentPage().elements.filter((e) => state.selection.has(e.id));
+  if (el?.pending && !more) { await activateTexts([el], true); return; }
   if (converting || more || el?.type !== 'image' || el.locked) return;
   converting = true;
   try { await toText(el); } finally { converting = false; }
 });
+$('#liftButton').addEventListener('click', () => {
+  if (!currentPage().elements.some((e) => e.name === '배경' && e.type === 'image')) return toast('이 작업은 이미 요소로 나뉘어 있어요. 눌러서 옮기세요.');
+  setLifting(!state.lifting);
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.lifting) setLifting(false); });
 window.addEventListener('beforeunload', (event) => { if (state.dirty) { flushSave(); event.preventDefault(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
 

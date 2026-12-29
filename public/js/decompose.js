@@ -55,7 +55,7 @@ function lineImage(canvas, box) {
   return out;
 }
 
-async function readLines(canvas, onStatus) {
+async function readLines(canvas, onStatus, all = false) {
   await loadScript(vendor('tesseract/tesseract.min.js'));
   const options = { workerPath: vendor('tesseract/worker.min.js'), corePath: vendor('tesseract/core'), langPath: vendor('tesseract/lang'), workerBlobURL: false };
   const worker = await window.Tesseract.createWorker(['kor', 'eng'], 1, options);
@@ -91,6 +91,11 @@ async function readLines(canvas, onStatus) {
     }
   } finally { await worker.terminate(); await english?.terminate(); }
   // 확실하지 않은 것은 글자로 바꾸지 않고 그림 조각으로 남긴다.
+  // 원본을 그대로 두는 방식에서는 누르기 전까지 보이지 않으므로 추측도 남긴다.
+  if (all) return found.filter((item) => {
+    const chars = [...item.text.replace(/\s/g, '')]; const letters = chars.filter((c) => /[\p{L}\p{N}]/u.test(c));
+    return item.confidence >= 60 && letters.length >= 2 && letters.length >= chars.length * 0.7 && (letters.length < 3 || new Set(letters).size > 2);
+  });
   return found.filter((item) => {
     const length = item.text.replace(/\s/g, '').length;
     if (length < 2 && /[a-z]/i.test(item.text)) return false;
@@ -210,7 +215,7 @@ function dilate(mask, w, h, times) {
 }
 
 /** 글자 획만 지우고 뒤의 배경을 살린다. 굵기 판단용 획 비율을 돌려준다. */
-function eraseText(canvas, box) {
+export function eraseText(canvas, box) {
   const pad = Math.max(4, Math.round(box.h * 0.18));
   const x = Math.max(0, Math.floor(box.x - pad)); const y = Math.max(0, Math.floor(box.y - pad));
   const w = Math.min(canvas.width - x, Math.ceil(box.w + pad * 2)); const h = Math.min(canvas.height - y, Math.ceil(box.h + pad * 2));
@@ -394,6 +399,9 @@ function textElement(measure, box, text, color, weight, factor) {
  * 좌표는 canvas 픽셀 × factor.
  */
 export async function decompose(project, canvas, { ocr = true, factor = 1, onStatus = () => {} } = {}) {
+  // 무늬·장식·사진이 많은 디자인은 자동으로 뜯으면 망가진다. 원본을 두고 누른 곳만 뗀다.
+  const probe = segment(canvas);
+  if (!probe.back || probe.pieces.length > 30) return keepOriginal(project, canvas, { ocr, factor, onStatus });
   let lines = [];
   if (ocr) {
     try {
@@ -464,6 +472,23 @@ export async function decompose(project, canvas, { ocr = true, factor = 1, onSta
   }
   elements.push(...shapes.map((s) => s.element), ...texts);
   return { bg, elements };
+}
+
+async function keepOriginal(project, canvas, { ocr, factor, onStatus }) {
+  let lines = [];
+  if (ocr) {
+    try { lines = await readLines(canvas, onStatus, true); }
+    catch (error) { console.error(error); }
+  }
+  const measure = context2d(makeCanvas(1, 1));
+  const full = { x: 0, y: 0, w: Math.round(canvas.width * factor), h: Math.round(canvas.height * factor) };
+  const back = createElement('image', { ...full, name: '배경', fit: 'fill', locked: true, assetId: addAsset(project, canvas.toDataURL('image/png')) });
+  const texts = lines.sort((a, b) => a.y - b.y || a.x - b.x).map((line) => {
+    const element = textElement(measure, line, line.text, textColorOf(canvas, line), 700, factor);
+    element.pending = { x: line.x * factor, y: line.y * factor, w: line.w * factor, h: line.h * factor };
+    return element;
+  });
+  return { bg: '#ffffff', elements: [back, ...texts], keptOriginal: true };
 }
 
 /** 그림 조각 안의 글자를 읽는다. 확실하지 않아도 추측을 돌려줘 사용자가 고치게 한다. */
