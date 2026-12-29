@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>MIRI Design Studio</title><link rel="stylesheet" href="/studio.css?v=7"></head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="/studio.html" title="디자인 스튜디오"><span class="mark">M<span>✦</span></span><span>MIRI<span class="wordmark-small">DESIGN STUDIO</span></span></a>
+  <div class="divider-v"></div>
+  <input id="projectName" class="project-name" aria-label="프로젝트 이름" value="Find your ID">
+  <div id="saveStatus" class="status"><span class="status-dot"></span><span>불러오는 중</span></div>
+  <div class="top-spacer"></div>
+  <div class="history-buttons"><button id="undoBtn" class="icon-btn" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" data-i="undo"></button><button id="redoBtn" class="icon-btn" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" data-i="redo"></button></div>
+  <button id="saveBtn" class="btn secondary"><span data-i="cloud"></span><span>저장</span></button>
+  <button id="exportBtn" class="btn primary"><span data-i="download"></span><span>내보내기</span></button>
+</header>
+<div class="editor">
+  <aside class="toolrail" aria-label="편집 도구">
+    <button class="rail active" data-tab="projects"><span data-i="folder"></span><small>작업물</small></button>
+    <button class="rail" data-tab="add"><span data-i="plus-square"></span><small>요소</small></button>
+    <button class="rail" data-tab="templates"><span data-i="grid"></span><small>템플릿</small></button>
+    <button class="rail" data-tab="layers"><span data-i="layers"></span><small>레이어</small></button>
+    <button class="rail" data-tab="pages"><span data-i="file"></span><small>페이지</small></button>
+    <button class="rail" data-tab="web"><span data-i="globe"></span><small>웹사이트</small></button>
+    <button class="rail" data-tab="deploy"><span data-i="rocket"></span><small>배포</small></button>
+    <div class="rail-bottom"></div>
+    <button class="rail" id="helpBtn"><span data-i="help"></span><small>도움말</small></button>
+  </aside>
+  <aside class="left-panel" id="leftPanel">
+    <div class="panel-title"><h2 id="panelTitle">내 작업물</h2><button class="icon-btn close-panel" id="closePanel" title="패널 닫기" data-i="close"></button></div>
+    <div id="panelContent" class="panel-content"></div>
+  </aside>
+  <main class="main">
+    <div class="canvas-bar">
+      <div class="crumb"><span class="page-chip"><span data-i="file"></span><span id="pageLabel">페이지 1</span></span><span id="dimsLabel">1168 × 1936 px</span></div>
+      <div class="canvas-actions"><button id="htmlModeBtn" class="small-btn html-entry">HTML 원본 편집</button><button id="splitImageBtn" class="small-btn split-action"><span data-i="layers"></span> 이미지 요소 분리</button><button id="targetSplitBtn" class="small-btn split-action"><span data-i="square"></span> 그림 지정 분리</button><button id="fitBtn" class="small-btn"><span data-i="maximize"></span> 맞춤</button><button id="gridBtn" class="small-btn" title="눈금선 켜기"><span data-i="grid"></span><span>눈금</span></button><button id="mobileProps" class="small-btn mobile-props"><span data-i="sliders"></span> 속성</button></div>
+    </div>
+    <div id="workspace" class="workspace" tabindex="0" aria-label="디자인 편집 캔버스">
+      <div id="stageWrap" class="stage-wrap"><div id="stage" class="stage"></div></div>
+    </div>
+    <div class="bottom-bar">
+      <div class="page-nav"><button id="prevPage" class="icon-btn" title="이전 페이지" data-i="chevron-left"></button><span id="pageCount">1 / 1</span><button id="nextPage" class="icon-btn" title="다음 페이지" data-i="chevron-right"></button><button id="addPage" class="icon-btn" title="페이지 추가" data-i="plus"></button></div>
+      <div class="hint" id="canvasHint">텍스트를 더블클릭하여 수정 · 드래그하여 이동</div>
+      <div class="zoom-controls"><button id="zoomOut" class="icon-btn" title="축소" data-i="minus"></button><input id="zoomRange" type="range" min="15" max="150" step="5" value="45" aria-label="확대 비율"><button id="zoomIn" class="icon-btn" title="확대" data-i="plus"></button><span id="zoomLabel">45%</span></div>
+    </div>
+  </main>
+  <aside id="inspector" class="inspector"><div class="panel-title"><h2>속성</h2><button id="closeProps" class="icon-btn close-panel" data-i="close"></button></div><div id="properties" class="panel-content"></div></aside>
+</div>
+<input type="file" hidden id="htmlFileInput" accept=".html,.htm,text/html">
+<input type="file" hidden id="fileInput" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,.pdf,.json,.html">
+<input type="file" hidden id="imageInput" accept="image/*">
+<aside id="downloadTray" class="download-tray" hidden aria-label="파일 다운로드">
+  <div class="download-tray-head"><strong>다운로드할 파일</strong><button id="downloadClose" class="icon-btn" type="button" aria-label="다운로드 창 닫기">✕</button></div>
+  <div id="downloadFilename" class="download-filename"></div>
+  <div id="downloadSize" class="download-size"></div>
+  <a id="downloadAgain" class="full-btn accent" download>파일 다운로드 / 다시 받기</a>
+  <button id="downloadSaveAs" class="full-btn" type="button" hidden>다른 이름으로 저장</button>
+  <button id="downloadCopy" class="full-btn" type="button" hidden>HTML / JSON 코드 보기</button>
+  <textarea id="downloadCode" aria-label="다운로드할 소스 코드" readonly hidden></textarea>
+  <p id="downloadMessage" role="status">Chrome에서 Ctrl + J를 눌러 다운로드를 확인하세요.</p>
+  <a id="downloadOpenTab" class="download-open-tab" href="/studio.html" target="_blank" rel="noopener noreferrer">다운로드가 막힌다면 작업실을 새 탭에서 열기</a>
+</aside>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modal" class="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2 id="modalTitle"></h2><button class="icon-btn" id="modalClose" data-i="close" aria-label="닫기"></button></div><div id="modalBody"></div></div></div>
+<div id="printRoot"></div>
+<script type="module" src="/studio.js?v=7"></script>
+</body></html>
