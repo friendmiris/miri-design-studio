@@ -1,4 +1,4 @@
-import {sanitizeHtml} from "/html-design.js?v=5";
+import {sanitizeHtml} from "/html-design.js?v=9";
 
 const dataPattern=/^data:(?:image\/|font\/|application\/)/i;
 const abs=(url,base)=>{try{const u=new URL(url,base);return u.protocol==="https:"?u.href:"";}catch{return "";}};
@@ -49,7 +49,7 @@ export async function importWebsite(url,width,onProgress){
  const content=doc.body.textContent.trim();if(content.length<12&&!doc.body.querySelector("img[src],svg,canvas"))throw Error("이 사이트는 자바스크립트로 화면을 만드는 방식이에요. 브라우저 HTML 가져오기를 사용해주세요.");
  const htmlSource=sanitizeHtml("<!doctype html>\n"+doc.documentElement.outerHTML);
  const cleanUrl=new URL(base);cleanUrl.search="";cleanUrl.hash="";
- return {htmlSource,title:doc.title.trim()||cleanUrl.hostname,sourceUrl:cleanUrl.href,missing:missing+skipped,assetCount:attempts};
+ return {htmlSource,originalHtml:result.originalHtml,originalBase:base,title:doc.title.trim()||cleanUrl.hostname,sourceUrl:cleanUrl.href,missing:missing+skipped,assetCount:attempts};
 }
 // Executed only when the user manually runs the bookmark on their own page.
 // No upload, login cookies, localStorage, or password values are copied.

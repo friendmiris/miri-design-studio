@@ -20,6 +20,7 @@ function foreground(cv,d,w,h,bg,strict){
  let m=cv.Mat.zeros(h,w,cv.CV_8UC1),light=bg[0]*.299+bg[1]*.587+bg[2]*.114>185;
  for(let p=0;p<w*h;p++){let i=p*4,r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=(mx-mn)/Math.max(1,mx),lum=r*.299+g*.587+b*.114;if(d[i+3]<40)continue;
   let candidate=light?(lum<(strict?135:177)||sat>(strict?.45:.31)&&lum<(strict?203:226)||sat>(strict?.31:.23)&&lum<(strict?165:198)):(diff(r,g,b,bg)>(strict?170:100));
+  if(light&&!strict&&diff(r,g,b,bg)>96&&sat>.14)candidate=true;
   if(diff(r,g,b,bg)<(strict?68:47))candidate=false;
   if(candidate)m.data[p]=255;
  }
@@ -34,7 +35,7 @@ export function maskToLayer(source,mask){
  cc.globalCompositeOperation='destination-in';cc.imageSmoothingEnabled=false;cc.drawImage(mask,-x,-y,w,h);cc.globalCompositeOperation='source-over';
  return {x,y,w:c.width,h:c.height,src:c.toDataURL('image/png'),cutout:true};
 }
-function unionMask(masks,w,h){let u=createCanvas(w,h),uc=ctx(u);for(let m of masks)uc.drawImage(m,0,0,w,h);return u;}
+function unionMask(masks,w,h){let u=createCanvas(w,h),uc=ctx(u);uc.imageSmoothingEnabled=false;for(let m of masks)uc.drawImage(m,0,0,w,h);return u;}
 function isTransparent(source){let sample=downsample(source,100),d=ctx(sample).getImageData(0,0,sample.width,sample.height).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]<50)n++;return n/(d.length/4)>.12;}
 function maskMat(cv,mask,w,h){let c=createCanvas(w,h);let cc=ctx(c);cc.imageSmoothingEnabled=false;cc.drawImage(mask,0,0,w,h);let d=cc.getImageData(0,0,w,h).data,m=cv.Mat.zeros(h,w,cv.CV_8UC1);for(let p=0;p<w*h;p++)m.data[p]=d[4*p+3]>127?255:0;return m;}
 function canvasFromRgb(cv,mat){const c=createCanvas(mat.cols,mat.rows),cc=ctx(c),p=cc.createImageData(c.width,c.height);for(let i=0;i<c.width*c.height;i++){p.data[4*i]=mat.data[3*i];p.data[4*i+1]=mat.data[3*i+1];p.data[4*i+2]=mat.data[3*i+2];p.data[4*i+3]=255;}cc.putImageData(p,0,0);return c;}
@@ -91,7 +92,16 @@ function largestIsland(bytes,w,h){
  for(let i=0;i<bytes.length;i++){if(!bytes[i]||visited[i])continue;let head=0,tail=1;queue[0]=i;visited[i]=1;while(head<tail){let p=queue[head++],x=p%w,y=Math.floor(p/w);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let nx=x+dx,ny=y+dy;if(nx<0||nx>=w||ny<0||ny>=h)continue;let q=ny*w+nx;if(bytes[q]&&!visited[q]){visited[q]=1;queue[tail++]=q;}}}if(tail>largest.length)largest=queue.slice(0,tail);}
  let result=new Uint8Array(bytes.length);for(let p of largest)result[p]=255;return result;
 }
-export async function detectObjects(source,progress=()=>{}){
+// Convert only unmistakably solid rectangles to native editable shapes.
+function nativeRectangle(source,entry){
+ const b=entry.box,mask=entry.mask;if(b.w<26||b.h<20||b.count/(b.w*b.h)<.94)return null;
+ const x=Math.ceil((b.x+1)/mask.width*source.width),y=Math.ceil((b.y+1)/mask.height*source.height),right=Math.floor((b.x+b.w-1)/mask.width*source.width),bottom=Math.floor((b.y+b.h-1)/mask.height*source.height),w=right-x,h=bottom-y;if(w<20||h<15)return null;
+ const c=ctx(source),pixels=c.getImageData(x,y,w,h).data,foreground=dominant(pixels);let same=0,all=0;
+ for(let i=0;i<pixels.length;i+=Math.max(4,Math.floor(pixels.length/16000/4)*4)){all++;if(pixels[i+3]>230&&diff(pixels[i],pixels[i+1],pixels[i+2],foreground)<26)same++;}
+ if(same/Math.max(1,all)<.97)return null;
+ return {kind:'rect',x,y,w,h,fill:'#'+foreground.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')};
+}
+export async function detectObjects(source,progress=()=>{},{safe=false,protectedRegions=[]}={}){
  const cv=await loadCv(),small=downsample(source,850),w=small.width,h=small.height,n=w*h,raw=ctx(small).getImageData(0,0,w,h).data,bg=dominant(raw),accepted=[],occupied=new Uint8Array(n);
  progress('그림 윤곽 분석 중…',87);
  for(let pass=0;pass<2;pass++){
@@ -107,8 +117,27 @@ export async function detectObjects(source,progress=()=>{}){
     let m=cv.Mat.zeros(h,w,cv.CV_8UC1),expanded=new cv.Mat(),dk=cv.getStructuringElement(cv.MORPH_ELLIPSE,new cv.Size(3,3));
     try{cv.drawContours(m,contours,candidate.i,new cv.Scalar(255),-1);cv.dilate(m,expanded,dk);let data=expanded.data,overlap=0,area=0;for(let p=0;p<n;p++){if(data[p]){area++;if(occupied[p])overlap++;}}
      if(!area||overlap/area>.16)continue;
-     let clean=new Uint8Array(n);for(let p=0;p<n;p++)if(data[p]&&!occupied[p]){clean[p]=255;occupied[p]=1;}
-     for(const piece of splitWideMask(clean,w,h,fg.data)){let cont=maskCanvasFromBytes(piece,w,h);let box=bounds(cont);if(box)accepted.push({mask:cont,box,area:box.count});}
+     let clean=new Uint8Array(n);for(let p=0;p<n;p++)if(data[p]&&!occupied[p])clean[p]=255;
+     // In safe mode do not split a connected illustration/banner along guessed cuts.
+     for(const piece of safe?[clean]:splitWideMask(clean,w,h,fg.data)){
+      let cont=maskCanvasFromBytes(piece,w,h);let box=bounds(cont);if(!box)continue;
+      if(safe){
+       if(protectedRegions.some(a=>{let x=a.x/source.width*w,y=a.y/source.height*h,bw=a.w/source.width*w,bh=a.h/source.height*h;let overlap=Math.max(0,Math.min(box.x+box.w,x+bw)-Math.max(box.x,x))*Math.max(0,Math.min(box.y+box.h,y+bh)-Math.max(box.y,y));return overlap>Math.min(bw*bh,box.w*box.h)*.16;}))continue;
+       if(box.w*box.h>n*.11||box.w>w*.48||box.h>h*.42||box.w<12||box.h<12)continue;
+       // Only detach a distinct silhouette when the surrounding rectangle is mostly
+       // one color (or transparent), not another connected object or patterned art.
+       let pts=[],l=Math.max(0,box.x-3),t=Math.max(0,box.y-3),r=Math.min(w-1,box.x+box.w+2),b=Math.min(h-1,box.y+box.h+2);
+       for(let x=l;x<=r;x+=2){pts.push((t*w+x)*4,(b*w+x)*4);}
+       for(let y=t;y<=b;y+=2){pts.push((y*w+l)*4,(y*w+r)*4);}
+       let transparent=pts.filter(i=>raw[i+3]<50).length/Math.max(1,pts.length);
+       let border=new Uint8ClampedArray(pts.length*4);pts.forEach((i,j)=>border.set(raw.subarray(i,i+4),j*4));let color=dominant(border);
+       let ratio=pts.filter(i=>diff(raw[i],raw[i+1],raw[i+2],color)<60&&raw[i+3]>180).length/Math.max(1,pts.length);
+       if(ratio<.88&&transparent<.90)continue;
+      }
+      for(let p=0;p<n;p++)if(piece[p])occupied[p]=1;
+      // Both the hole and cutout use the same nearest-neighbor mask expansion.
+      accepted.push({mask:cont,box,area:box.count});
+     }
     }finally{m.delete();expanded.delete();dk.delete();}
    }
   }finally{fg.delete();closed.delete();kernel.delete();contours.delete();hier.delete();}
@@ -118,7 +147,7 @@ export async function detectObjects(source,progress=()=>{}){
  progress('분리한 그림의 뒤쪽 배경 복원 중…',92);
  let background;
  try{background=await repairBackground(source,accepted.map(a=>a.mask));}catch(e){console.warn('Background inpainting unavailable',e);background=source.toDataURL('image/png');return {background,objects:[],restored:false};}
- let objects=accepted.map(a=>maskToLayer(source,a.mask)).filter(Boolean);
+ let objects=accepted.map(a=>(!safe&&nativeRectangle(source,a))||maskToLayer(source,a.mask)).filter(Boolean);
  return {background,objects,restored:true};
 }
 export async function smartMask(source,rect,{keepAll=false}={}){

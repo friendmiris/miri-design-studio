@@ -120,3 +120,26 @@
 .guide-menu-list span{font-size:13px;line-height:1.5;color:#47556e}
 .guide-card .bookmark-drag{background:#ece6fa;padding:15px;font-size:15px;line-height:1.4}
 #captureCode[hidden]{display:none}
+
+/* Current page controls and simpler import workflow */
+#pageLabel{border:0;background:transparent;font:inherit;color:inherit;max-width:110px;cursor:pointer;outline-offset:2px;padding:3px}
+#textRegionCanvas{display:block;touch-action:none;cursor:crosshair}
+#textRegionView{max-height:45vh;overflow:auto}
+#pdfBar{width:100%;accent-color:#7256dd}
+.quick-import{padding:12px 0;border-bottom:1px solid #e8e9ee}
+.quick-import h3{margin-top:0}
+#panelContent details.guide-details{margin:12px 0}
+#panelContent details.guide-details .full-btn{margin-top:8px}
+.canvas-bar{flex-wrap:wrap}
+
+.html-howto{border:1px solid #d9ddea;background:#f7f8fb;border-radius:12px;padding:16px;margin:0 0 16px;color:#26334d;font-size:14px;line-height:1.6}
+.html-howto h3{font-size:16px;line-height:1.4;margin:0 0 8px;color:#23324c}
+.html-howto ol{padding-left:22px;margin:8px 0 16px}
+.html-howto li{padding:3px 0}
+.html-howto kbd{display:inline-block;border:1px solid #d4d7e4;background:white;padding:1px 5px;border-radius:4px;font-size:13px;font-family:inherit}
+.html-howto p{margin:8px 0}
+.function-export{border:1px solid #d5c9f7;border-radius:10px;padding:12px;background:#faf8ff}
+
+.review-row,.version-row{border:1px solid #e4e3ef;border-radius:10px;padding:11px;margin:9px 0;background:#fff;overflow-wrap:anywhere}.review-row strong,.version-row strong{display:block;font-size:14px}.review-row small,.version-row small{display:block;font-size:12px;margin:6px 0;color:#6b7280}.review-actions{display:flex;gap:5px;align-items:center}.review-actions .full-btn{flex:1;margin:4px 0;font-size:12px;min-height:34px}.review-actions .icon-btn{color:#137d55}.version-row .full-btn{margin:8px 0 0;min-height:34px;font-size:12px}.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.compare-grid h3{font-size:14px;margin:2px 0 10px}.compare-grid img{display:block;width:100%;height:auto}.compare-current{position:relative;overflow:hidden;background:white}.compare-current .stage{position:absolute;top:0;left:0;box-shadow:none;pointer-events:none;margin:0}.compare-current .stage img{width:100%;height:100%;object-fit:fill}.toolrail{overflow-y:auto}.toolrail .rail{flex-shrink:0}.element.editing .text-content{opacity:1!important}
+
+.web-history{border-top:1px solid #e3e5ec;padding-top:14px!important;margin-top:18px!important}.web-history>summary{font-size:14px;color:#27324c}.web-history .version-row{margin-top:8px}

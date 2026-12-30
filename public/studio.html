@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>MIRI Design Studio</title><link rel="stylesheet" href="/studio.css?v=7"></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>MIRI Design Studio</title><link rel="stylesheet" href="/studio.css?v=13-vercel"></head>
 <body>
 <header class="topbar">
   <a class="wordmark" href="/studio.html" title="디자인 스튜디오"><span class="mark">M<span>✦</span></span><span>MIRI<span class="wordmark-small">DESIGN STUDIO</span></span></a>
@@ -15,7 +15,6 @@
   <aside class="toolrail" aria-label="편집 도구">
     <button class="rail active" data-tab="projects"><span data-i="folder"></span><small>작업물</small></button>
     <button class="rail" data-tab="add"><span data-i="plus-square"></span><small>요소</small></button>
-    <button class="rail" data-tab="templates"><span data-i="grid"></span><small>템플릿</small></button>
     <button class="rail" data-tab="layers"><span data-i="layers"></span><small>레이어</small></button>
     <button class="rail" data-tab="pages"><span data-i="file"></span><small>페이지</small></button>
     <button class="rail" data-tab="web"><span data-i="globe"></span><small>웹사이트</small></button>
@@ -29,8 +28,8 @@
   </aside>
   <main class="main">
     <div class="canvas-bar">
-      <div class="crumb"><span class="page-chip"><span data-i="file"></span><span id="pageLabel">페이지 1</span></span><span id="dimsLabel">1168 × 1936 px</span></div>
-      <div class="canvas-actions"><button id="htmlModeBtn" class="small-btn html-entry">HTML 원본 편집</button><button id="splitImageBtn" class="small-btn split-action"><span data-i="layers"></span> 이미지 요소 분리</button><button id="targetSplitBtn" class="small-btn split-action"><span data-i="square"></span> 그림 지정 분리</button><button id="fitBtn" class="small-btn"><span data-i="maximize"></span> 맞춤</button><button id="gridBtn" class="small-btn" title="눈금선 켜기"><span data-i="grid"></span><span>눈금</span></button><button id="mobileProps" class="small-btn mobile-props"><span data-i="sliders"></span> 속성</button></div>
+      <div class="crumb"><span class="page-chip"><span data-i="file"></span><select id="pageLabel" aria-label="편집할 페이지"><option>페이지 1</option></select></span><span id="dimsLabel">1168 × 1936 px</span></div>
+      <div class="canvas-actions"><button id="htmlModeBtn" class="small-btn html-entry">HTML 원본 편집</button><button id="splitImageBtn" class="small-btn split-action"><span data-i="layers"></span> 이미지 요소 분리</button><button id="targetSplitBtn" class="small-btn split-action"><span data-i="square"></span> 그림 지정 분리</button><button id="textSplitBtn" class="small-btn split-action"><span data-i="type"></span> 글자 지정 분리</button><button id="reviewBtn" class="small-btn split-action" hidden>글자 검토</button><button id="compareOriginalBtn" class="small-btn" hidden>원본 비교</button><button id="fitBtn" class="small-btn"><span data-i="maximize"></span> 맞춤</button><button id="gridBtn" class="small-btn" title="눈금선 켜기"><span data-i="grid"></span><span>눈금</span></button><button id="mobileProps" class="small-btn mobile-props"><span data-i="sliders"></span> 속성</button></div>
     </div>
     <div id="workspace" class="workspace" tabindex="0" aria-label="디자인 편집 캔버스">
       <div id="stageWrap" class="stage-wrap"><div id="stage" class="stage"></div></div>
@@ -43,7 +42,7 @@
   </main>
   <aside id="inspector" class="inspector"><div class="panel-title"><h2>속성</h2><button id="closeProps" class="icon-btn close-panel" data-i="close"></button></div><div id="properties" class="panel-content"></div></aside>
 </div>
-<input type="file" hidden id="htmlFileInput" accept=".html,.htm,text/html">
+<input type="file" hidden id="webFolderInput" webkitdirectory multiple><input type="file" hidden id="htmlFileInput" accept=".html,.htm,text/html">
 <input type="file" hidden id="fileInput" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,.pdf,.json,.html">
 <input type="file" hidden id="imageInput" accept="image/*">
 <aside id="downloadTray" class="download-tray" hidden aria-label="파일 다운로드">
@@ -60,5 +59,5 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="modal" class="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2 id="modalTitle"></h2><button class="icon-btn" id="modalClose" data-i="close" aria-label="닫기"></button></div><div id="modalBody"></div></div></div>
 <div id="printRoot"></div>
-<script type="module" src="/studio.js?v=7"></script>
+<script type="module" src="/studio.js?v=13-vercel"></script>
 </body></html>

@@ -1,12 +1,37 @@
 {
   "framework": null,
   "buildCommand": "",
-  "installCommand": "",
+  "installCommand": "npm ci",
   "outputDirectory": "public",
-  "redirects": [{ "source": "/", "destination": "/studio.html", "permanent": false }],
-  "headers": [{ "source": "/(.*)", "headers": [
-    { "key": "Content-Security-Policy", "value": "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
-    { "key": "X-Content-Type-Options", "value": "nosniff" },
-    { "key": "Referrer-Policy", "value": "no-referrer" }
-  ] }]
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/studio.html",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/web-import.js": {
+      "maxDuration": 20
+    }
+  }
 }

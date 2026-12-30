@@ -22,6 +22,13 @@ export function sanitizeHtml(source){
   }
   if(el.tagName==='STYLE')el.textContent=cleanCss(el.textContent);
  }
+ // Make mixed inline text independently selectable without flattening nested HTML.
+ for(const el of doc.body.querySelectorAll('div,p,span,h1,h2,h3,h4,h5,h6,a,button,li,td,th,label,section,article,header,footer,nav,main')){
+  if(![...el.children].some(c=>c.tagName!=='BR'))continue;
+  for(const child of [...el.childNodes])if(child.nodeType===3&&child.textContent.trim()){
+   const part=doc.createElement('span');part.dataset.miriTextPart='1';part.style.cssText='display:inline;font:inherit;color:inherit;letter-spacing:inherit;text-decoration:inherit';part.textContent=child.textContent;child.replaceWith(part);
+  }
+ }
  // A unique stable editor ID for each display element. Original HTML id/class are preserved.
  const seen=new Set();
  for(const el of [doc.body,...doc.body.querySelectorAll('*')]){if(!elementOk(el))continue;let n=el.getAttribute('data-miri-node');if(!n||seen.has(n)||!/^[a-zA-Z0-9_-]{1,100}$/.test(n))n=id();seen.add(n);el.setAttribute('data-miri-node',n);}
